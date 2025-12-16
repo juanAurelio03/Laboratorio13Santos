@@ -1,0 +1,227 @@
+{
+  "name": "SST - Notificación de Incidentes",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reportar-incidente",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-incidente",
+      "name": "Webhook Incidente",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "incidente-sst"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"body\"][\"gravedad\"]}}",
+              "operation": "equals",
+              "value2": "Grave"
+            },
+            {
+              "value1": "={{$json[\"body\"][\"gravedad\"]}}",
+              "operation": "equals",
+              "value2": "Muy Grave"
+            }
+          ]
+        },
+        "combineOperation": "any"
+      },
+      "id": "if-grave",
+      "name": "¿Es Grave?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "channel": "#incidentes-sst",
+        "text": "=🚨 *INCIDENTE GRAVE REPORTADO*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Título:* {{$json[\"body\"][\"titulo\"]}}\n*Tipo:* {{$json[\"body\"][\"tipo\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Gravedad:* {{$json[\"body\"][\"gravedad\"]}}\n*Lesionados:* {{$json[\"body\"][\"lesionados\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Fecha:* {{$json[\"body\"][\"fecha_ocurrencia\"]}}\n\n⚠️ *Requiere atención inmediata*",
+        "otherOptions": {}
+      },
+      "id": "slack-grave",
+      "name": "Notificar Slack (Grave)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [650, 200],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "1",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "sst@tuempresa.com",
+        "toEmail": "gerencia@tuempresa.com",
+        "subject": "=🚨 INCIDENTE GRAVE - {{$json[\"body\"][\"codigo\"]}}",
+        "text": "=Se ha reportado un incidente grave en el sistema SST:\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nTítulo: {{$json[\"body\"][\"titulo\"]}}\nTipo: {{$json[\"body\"][\"tipo\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nGravedad: {{$json[\"body\"][\"gravedad\"]}}\nLesionados: {{$json[\"body\"][\"lesionados\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nFecha: {{$json[\"body\"][\"fecha_ocurrencia\"]}}\n\nPor favor, revisar inmediatamente en el sistema.",
+        "options": {}
+      },
+      "id": "email-grave",
+      "name": "Email Gerencia (Grave)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [850, 200],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "channel": "#incidentes-sst",
+        "text": "=📋 *Nuevo Incidente Reportado*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Título:* {{$json[\"body\"][\"titulo\"]}}\n*Tipo:* {{$json[\"body\"][\"tipo\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Gravedad:* {{$json[\"body\"][\"gravedad\"]}}\n*Lesionados:* {{$json[\"body\"][\"lesionados\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Fecha:* {{$json[\"body\"][\"fecha_ocurrencia\"]}}",
+        "otherOptions": {}
+      },
+      "id": "slack-normal",
+      "name": "Notificar Slack (Normal)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [650, 400],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "1",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "sst@tuempresa.com",
+        "toEmail": "sst@tuempresa.com",
+        "subject": "=📋 Nuevo Incidente - {{$json[\"body\"][\"codigo\"]}}",
+        "text": "=Se ha reportado un nuevo incidente:\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nTítulo: {{$json[\"body\"][\"titulo\"]}}\nTipo: {{$json[\"body\"][\"tipo\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nGravedad: {{$json[\"body\"][\"gravedad\"]}}\nLesionados: {{$json[\"body\"][\"lesionados\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nFecha: {{$json[\"body\"][\"fecha_ocurrencia\"]}}\n\nPuedes revisarlo en el sistema SST.",
+        "options": {}
+      },
+      "id": "email-normal",
+      "name": "Email SST (Normal)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [850, 400],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"success\": true, \"message\": \"Notificación enviada correctamente\", \"codigo\": \"{{$json[\"body\"][\"codigo\"]}}\"}",
+        "options": {}
+      },
+      "id": "response",
+      "name": "Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Incidente": {
+      "main": [
+        [
+          {
+            "node": "¿Es Grave?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es Grave?": {
+      "main": [
+        [
+          {
+            "node": "Notificar Slack (Grave)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar Slack (Normal)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Slack (Grave)": {
+      "main": [
+        [
+          {
+            "node": "Email Gerencia (Grave)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Slack (Normal)": {
+      "main": [
+        [
+          {
+            "node": "Email SST (Normal)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Gerencia (Grave)": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email SST (Normal)": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "1",
+  "id": "1",
+  "meta": {
+    "instanceId": "your-instance-id"
+  },
+  "tags": [
+    {
+      "name": "SST"
+    },
+    {
+      "name": "Incidentes"
+    }
+  ]
+}

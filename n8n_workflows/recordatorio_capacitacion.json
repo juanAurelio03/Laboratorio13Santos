@@ -1,0 +1,331 @@
+{
+    "name": "SST - Recordatorio Capacitaciones (Supabase + Telegram + Gmail)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "cronExpression",
+                            "expression": "0 9 * * 1"
+                        }
+                    ]
+                }
+            },
+            "id": "cron-semanal",
+            "name": "Cron Semanal Lunes 9AM",
+            "type": "n8n-nodes-base.cron",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "runQuery",
+                "query": "SELECT c.*, COUNT(DISTINCT ca.usuario_id) as inscritos, c.cupo_maximo - COUNT(DISTINCT ca.usuario_id) as cupos_disponibles FROM capacitaciones c LEFT JOIN capacitacion_asistentes ca ON c.id = ca.capacitacion_id WHERE c.fecha_programada >= CURRENT_DATE AND c.fecha_programada <= (CURRENT_DATE + INTERVAL '14 days') AND c.estado = 'programada' GROUP BY c.id ORDER BY c.fecha_programada ASC"
+            },
+            "id": "consulta-capacitaciones",
+            "name": "Consultar Capacitaciones Próximas",
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ],
+            "credentials": {
+                "supabaseApi": {
+                    "id": "1",
+                    "name": "Supabase API"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.length}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-hay-capacitaciones",
+            "name": "¿Hay Capacitaciones?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const capacitaciones = $input.all();\n\nlet mensaje = '📚 *CAPACITACIONES PROGRAMADAS - Próximas 2 semanas*\\n\\n';\n\ncapacitaciones.forEach((item, index) => {\n  const cap = item.json;\n  const fecha = new Date(cap.fecha_programada);\n  const diasRestantes = Math.ceil((fecha - new Date()) / (1000 * 60 * 60 * 24));\n  \n  mensaje += `${index + 1}. *${cap.titulo}*\\n`;\n  mensaje += `   📅 Fecha: ${fecha.toLocaleDateString()} (en ${diasRestantes} días)\\n`;\n  mensaje += `   ⏰ Hora: ${cap.hora_inicio} - ${cap.hora_fin}\\n`;\n  mensaje += `   📍 Lugar: ${cap.lugar}\\n`;\n  mensaje += `   👥 Inscritos: ${cap.inscritos}/${cap.cupo_maximo}\\n`;\n  mensaje += `   🎯 Tema: ${cap.tema}\\n`;\n  mensaje += `   👨‍🏫 Instructor: ${cap.instructor}\\n`;\n  \n  if (cap.cupos_disponibles <= 5 && cap.cupos_disponibles > 0) {\n    mensaje += `   ⚠️ *Solo ${cap.cupos_disponibles} cupos disponibles*\\n`;\n  } else if (cap.cupos_disponibles === 0) {\n    mensaje += `   🔴 *CUPOS AGOTADOS*\\n`;\n  }\n  \n  mensaje += '\\n';\n});\n\nmensaje += '\\n💡 *Recuerda:* Las capacitaciones son obligatorias según Ley 29783\\n';\nmensaje += '📝 Inscríbete en el sistema SST';\n\nreturn [{json: {mensaje, capacitaciones: capacitaciones.map(c => c.json)}}];"
+            },
+            "id": "generar-mensaje",
+            "name": "Generar Mensaje",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 1,
+            "position": [
+                850,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$credentials.chatId}}",
+                "text": "={{$json.mensaje}}",
+                "additionalFields": {
+                    "parseMode": "Markdown"
+                }
+            },
+            "id": "telegram-recordatorio",
+            "name": "Notificar Telegram",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                300
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "2",
+                    "name": "Telegram Bot"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "todos@tuempresa.com",
+                "subject": "=📚 Recordatorio: Capacitaciones SST - Semana del {{new Date().toLocaleDateString()}}",
+                "emailType": "text",
+                "message": "={{$json.mensaje}}",
+                "options": {}
+            },
+            "id": "gmail-todos",
+            "name": "Gmail a Todos",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                1250,
+                300
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "3",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "runQuery",
+                "query": "SELECT c.*, ca.usuario_id, u.nombre, u.email FROM capacitaciones c INNER JOIN capacitacion_asistentes ca ON c.id = ca.capacitacion_id INNER JOIN usuarios u ON ca.usuario_id = u.id WHERE c.fecha_programada >= CURRENT_DATE AND c.fecha_programada <= (CURRENT_DATE + INTERVAL '3 days') AND c.estado = 'programada' ORDER BY c.fecha_programada ASC"
+            },
+            "id": "consulta-proximas-72h",
+            "name": "Capacitaciones en 72h",
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                1450,
+                300
+            ],
+            "credentials": {
+                "supabaseApi": {
+                    "id": "1",
+                    "name": "Supabase API"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.length}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-hay-proximas",
+            "name": "¿Hay en 72h?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                1650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "batchSize": 1,
+                "options": {}
+            },
+            "id": "split-asistentes",
+            "name": "Split por Asistente",
+            "type": "n8n-nodes-base.splitInBatches",
+            "typeVersion": 1,
+            "position": [
+                1850,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "={{$json.email}}",
+                "subject": "=🔔 Recordatorio: Capacitación \"{{$json.titulo}}\" en {{Math.ceil((new Date($json.fecha_programada) - new Date()) / (1000 * 60 * 60 * 24))}} días",
+                "emailType": "text",
+                "message": "=Hola {{$json.nombre}},\n\nEste es un recordatorio de tu capacitación programada:\n\n📚 {{$json.titulo}}\n📅 Fecha: {{new Date($json.fecha_programada).toLocaleDateString()}}\n⏰ Hora: {{$json.hora_inicio}} - {{$json.hora_fin}}\n📍 Lugar: {{$json.lugar}}\n🎯 Tema: {{$json.tema}}\n👨‍🏫 Instructor: {{$json.instructor}}\n\n⚠️ IMPORTANTE:\n- La asistencia es obligatoria\n- Llegar 10 minutos antes\n- Traer materiales de escritura\n\nEn caso de no poder asistir, notificar con 24h de anticipación.\n\nSaludos,\nEquipo SST",
+                "options": {}
+            },
+            "id": "gmail-individual",
+            "name": "Gmail Individual",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                2050,
+                300
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "3",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Cron Semanal Lunes 9AM": {
+            "main": [
+                [
+                    {
+                        "node": "Consultar Capacitaciones Próximas",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Consultar Capacitaciones Próximas": {
+            "main": [
+                [
+                    {
+                        "node": "¿Hay Capacitaciones?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Hay Capacitaciones?": {
+            "main": [
+                [
+                    {
+                        "node": "Generar Mensaje",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generar Mensaje": {
+            "main": [
+                [
+                    {
+                        "node": "Notificar Telegram",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notificar Telegram": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail a Todos",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail a Todos": {
+            "main": [
+                [
+                    {
+                        "node": "Capacitaciones en 72h",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Capacitaciones en 72h": {
+            "main": [
+                [
+                    {
+                        "node": "¿Hay en 72h?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Hay en 72h?": {
+            "main": [
+                [
+                    {
+                        "node": "Split por Asistente",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Split por Asistente": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail Individual",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail Individual": {
+            "main": [
+                [
+                    {
+                        "node": "Split por Asistente",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": true,
+    "settings": {},
+    "versionId": "1",
+    "tags": [
+        {
+            "name": "SST"
+        },
+        {
+            "name": "Capacitaciones"
+        },
+        {
+            "name": "Recordatorios"
+        }
+    ]
+}

@@ -1,0 +1,295 @@
+{
+    "name": "SST - Alerta EPP Vencimiento (Supabase + Telegram + Gmail)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "cronExpression",
+                            "expression": "0 8 * * *"
+                        }
+                    ]
+                }
+            },
+            "id": "cron-diario",
+            "name": "Cron Diario 8AM",
+            "type": "n8n-nodes-base.cron",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "runQuery",
+                "query": "SELECT e.*, u.nombre as responsable_nombre, u.email as responsable_email FROM epp e LEFT JOIN usuarios u ON e.responsable_id = u.id WHERE e.fecha_vencimiento <= (CURRENT_DATE + INTERVAL '7 days') AND e.fecha_vencimiento >= CURRENT_DATE AND e.estado = 'activo' ORDER BY e.fecha_vencimiento ASC"
+            },
+            "id": "consulta-epp",
+            "name": "Consultar EPP por Vencer",
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ],
+            "credentials": {
+                "supabaseApi": {
+                    "id": "1",
+                    "name": "Supabase API"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.length}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-hay-epp",
+            "name": "¿Hay EPP por Vencer?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "runQuery",
+                "query": "SELECT e.*, u.nombre as responsable_nombre, u.email as responsable_email FROM epp e LEFT JOIN usuarios u ON e.responsable_id = u.id WHERE e.fecha_vencimiento < CURRENT_DATE AND e.estado = 'activo' ORDER BY e.fecha_vencimiento ASC"
+            },
+            "id": "consulta-vencidos",
+            "name": "Consultar EPP Vencidos",
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                850,
+                200
+            ],
+            "credentials": {
+                "supabaseApi": {
+                    "id": "1",
+                    "name": "Supabase API"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "const porVencer = $input.first().json;\nconst vencidos = $input.last().json;\n\nlet mensaje = '📋 *REPORTE DIARIO DE EPP*\\n\\n';\n\nif (vencidos && vencidos.length > 0) {\n  mensaje += `🔴 *EPP VENCIDOS (${vencidos.length}):*\\n`;\n  vencidos.forEach(epp => {\n    mensaje += `• ${epp.nombre} - ${epp.tipo}\\n`;\n    mensaje += `  Vencido: ${epp.fecha_vencimiento}\\n`;\n    mensaje += `  Responsable: ${epp.responsable_nombre}\\n\\n`;\n  });\n}\n\nif (porVencer && porVencer.length > 0) {\n  mensaje += `⚠️ *EPP POR VENCER (próximos 7 días - ${porVencer.length}):*\\n`;\n  porVencer.forEach(epp => {\n    const diasRestantes = Math.ceil((new Date(epp.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24));\n    mensaje += `• ${epp.nombre} - ${epp.tipo}\\n`;\n    mensaje += `  Vence en: ${diasRestantes} día(s) - ${epp.fecha_vencimiento}\\n`;\n    mensaje += `  Responsable: ${epp.responsable_nombre}\\n\\n`;\n  });\n}\n\nmensaje += '\\n⚠️ *Acción requerida:* Renovar o reemplazar EPP antes del vencimiento';\n\nreturn [{json: {mensaje, vencidos, porVencer}}];"
+            },
+            "id": "generar-mensaje",
+            "name": "Generar Mensaje",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$credentials.chatId}}",
+                "text": "={{$json.mensaje}}",
+                "additionalFields": {
+                    "parseMode": "Markdown"
+                }
+            },
+            "id": "telegram-alerta",
+            "name": "Notificar Telegram",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                1250,
+                300
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "2",
+                    "name": "Telegram Bot"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "sst@tuempresa.com, almacen@tuempresa.com",
+                "subject": "=🔔 Alerta EPP - {{new Date().toLocaleDateString()}}",
+                "emailType": "text",
+                "message": "={{$json.mensaje}}",
+                "options": {}
+            },
+            "id": "gmail-alerta",
+            "name": "Gmail SST",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                1450,
+                300
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "3",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "number": [
+                        {
+                            "value1": "={{$json.vencidos.length}}",
+                            "operation": "larger",
+                            "value2": 0
+                        }
+                    ]
+                }
+            },
+            "id": "if-hay-vencidos",
+            "name": "¿Hay Vencidos?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                1650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "gerencia@tuempresa.com, sst@tuempresa.com",
+                "subject": "=🚨 URGENTE: EPP Vencidos - Acción Inmediata Requerida",
+                "emailType": "text",
+                "message": "=ALERTA CRÍTICA\n\nSe han detectado {{$json.vencidos.length}} EPP vencidos que requieren atención inmediata.\n\nEsto representa un riesgo para la seguridad de los trabajadores y un incumplimiento de la Ley 29783.\n\nPor favor, coordinar la renovación o reemplazo urgente.\n\nDetalle en el sistema SST.",
+                "options": {}
+            },
+            "id": "gmail-urgente",
+            "name": "Gmail Urgente Gerencia",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                1850,
+                200
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "3",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Cron Diario 8AM": {
+            "main": [
+                [
+                    {
+                        "node": "Consultar EPP por Vencer",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Consultar EPP por Vencer": {
+            "main": [
+                [
+                    {
+                        "node": "¿Hay EPP por Vencer?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Hay EPP por Vencer?": {
+            "main": [
+                [
+                    {
+                        "node": "Consultar EPP Vencidos",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Consultar EPP Vencidos": {
+            "main": [
+                [
+                    {
+                        "node": "Generar Mensaje",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generar Mensaje": {
+            "main": [
+                [
+                    {
+                        "node": "Notificar Telegram",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notificar Telegram": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail SST",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail SST": {
+            "main": [
+                [
+                    {
+                        "node": "¿Hay Vencidos?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Hay Vencidos?": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail Urgente Gerencia",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": true,
+    "settings": {},
+    "versionId": "1",
+    "tags": [
+        {
+            "name": "SST"
+        },
+        {
+            "name": "EPP"
+        },
+        {
+            "name": "Alertas"
+        }
+    ]
+}

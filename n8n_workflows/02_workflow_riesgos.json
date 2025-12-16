@@ -1,0 +1,280 @@
+{
+    "name": "SST - Notificación de Riesgos",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "crear-riesgo",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "webhook-riesgo",
+            "name": "Webhook Riesgo",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ],
+            "webhookId": "riesgo-sst"
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{$json[\"body\"][\"nivel_riesgo\"]}}",
+                            "operation": "contains",
+                            "value2": "Alto"
+                        }
+                    ]
+                }
+            },
+            "id": "if-alto",
+            "name": "¿Es Riesgo Alto?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "authentication": "oAuth2",
+                "resource": "message",
+                "operation": "send",
+                "channel": "#riesgos-sst",
+                "text": "=🔴 *RIESGO ALTO IDENTIFICADO*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Puesto:* {{$json[\"body\"][\"puesto_trabajo\"]}}\n*Probabilidad:* {{$json[\"body\"][\"probabilidad\"]}}/5\n*Severidad:* {{$json[\"body\"][\"severidad\"]}}/5\n*Nivel:* {{$json[\"body\"][\"nivel_riesgo\"]}}\n*Acciones:* {{$json[\"body\"][\"acciones_mitigacion\"]}}\n\n⚠️ *Requiere plan de acción inmediato*",
+                "otherOptions": {}
+            },
+            "id": "slack-alto",
+            "name": "Notificar Slack (Alto)",
+            "type": "n8n-nodes-base.slack",
+            "typeVersion": 1,
+            "position": [
+                650,
+                200
+            ],
+            "credentials": {
+                "slackOAuth2Api": {
+                    "id": "1",
+                    "name": "Slack account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "sst@tuempresa.com, gerencia@tuempresa.com",
+                "subject": "=🔴 RIESGO ALTO - {{$json[\"body\"][\"codigo\"]}}",
+                "text": "=Se ha identificado un riesgo alto:\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nPuesto: {{$json[\"body\"][\"puesto_trabajo\"]}}\nProbabilidad: {{$json[\"body\"][\"probabilidad\"]}}/5\nSeveridad: {{$json[\"body\"][\"severidad\"]}}/5\nNivel: {{$json[\"body\"][\"nivel_riesgo\"]}}\nAcciones de Mitigación: {{$json[\"body\"][\"acciones_mitigacion\"]}}\n\nSe requiere implementar un plan de acción inmediato.\n\nPor favor, revisar en el sistema SST.",
+                "options": {}
+            },
+            "id": "email-alto",
+            "name": "Email Gerencia (Alto)",
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2,
+            "position": [
+                850,
+                200
+            ],
+            "credentials": {
+                "smtp": {
+                    "id": "2",
+                    "name": "SMTP account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "resource": "task",
+                "operation": "create",
+                "taskName": "=Mitigar Riesgo Alto: {{$json[\"body\"][\"codigo\"]}}",
+                "description": "=Riesgo: {{$json[\"body\"][\"descripcion\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nAcciones: {{$json[\"body\"][\"acciones_mitigacion\"]}}",
+                "dueDate": "={{new Date(Date.now() + 7*24*60*60*1000).toISOString()}}",
+                "priority": "high",
+                "additionalFields": {
+                    "tags": "SST,Riesgo Alto"
+                }
+            },
+            "id": "crear-tarea-alto",
+            "name": "Crear Tarea (Alto)",
+            "type": "n8n-nodes-base.todoist",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                200
+            ],
+            "credentials": {
+                "todoistApi": {
+                    "id": "3",
+                    "name": "Todoist account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "authentication": "oAuth2",
+                "resource": "message",
+                "operation": "send",
+                "channel": "#riesgos-sst",
+                "text": "=⚠️ *Nuevo Riesgo Registrado*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Puesto:* {{$json[\"body\"][\"puesto_trabajo\"]}}\n*Probabilidad:* {{$json[\"body\"][\"probabilidad\"]}}/5\n*Severidad:* {{$json[\"body\"][\"severidad\"]}}/5\n*Nivel:* {{$json[\"body\"][\"nivel_riesgo\"]}}\n*Acciones:* {{$json[\"body\"][\"acciones_mitigacion\"]}}",
+                "otherOptions": {}
+            },
+            "id": "slack-normal",
+            "name": "Notificar Slack (Normal)",
+            "type": "n8n-nodes-base.slack",
+            "typeVersion": 1,
+            "position": [
+                650,
+                400
+            ],
+            "credentials": {
+                "slackOAuth2Api": {
+                    "id": "1",
+                    "name": "Slack account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "sst@tuempresa.com",
+                "subject": "=⚠️ Nuevo Riesgo - {{$json[\"body\"][\"codigo\"]}}",
+                "text": "=Se ha registrado un nuevo riesgo:\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nPuesto: {{$json[\"body\"][\"puesto_trabajo\"]}}\nProbabilidad: {{$json[\"body\"][\"probabilidad\"]}}/5\nSeveridad: {{$json[\"body\"][\"severidad\"]}}/5\nNivel: {{$json[\"body\"][\"nivel_riesgo\"]}}\nAcciones de Mitigación: {{$json[\"body\"][\"acciones_mitigacion\"]}}\n\nPuedes revisarlo en el sistema SST.",
+                "options": {}
+            },
+            "id": "email-normal",
+            "name": "Email SST (Normal)",
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2,
+            "position": [
+                850,
+                400
+            ],
+            "credentials": {
+                "smtp": {
+                    "id": "2",
+                    "name": "SMTP account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={\"success\": true, \"message\": \"Notificación enviada correctamente\", \"codigo\": \"{{$json[\"body\"][\"codigo\"]}}\", \"nivel\": \"{{$json[\"body\"][\"nivel_riesgo\"]}}\"}",
+                "options": {}
+            },
+            "id": "response",
+            "name": "Response",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1,
+            "position": [
+                1250,
+                300
+            ]
+        }
+    ],
+    "connections": {
+        "Webhook Riesgo": {
+            "main": [
+                [
+                    {
+                        "node": "¿Es Riesgo Alto?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Es Riesgo Alto?": {
+            "main": [
+                [
+                    {
+                        "node": "Notificar Slack (Alto)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Notificar Slack (Normal)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notificar Slack (Alto)": {
+            "main": [
+                [
+                    {
+                        "node": "Email Gerencia (Alto)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Email Gerencia (Alto)": {
+            "main": [
+                [
+                    {
+                        "node": "Crear Tarea (Alto)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Crear Tarea (Alto)": {
+            "main": [
+                [
+                    {
+                        "node": "Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notificar Slack (Normal)": {
+            "main": [
+                [
+                    {
+                        "node": "Email SST (Normal)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Email SST (Normal)": {
+            "main": [
+                [
+                    {
+                        "node": "Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": true,
+    "settings": {},
+    "versionId": "1",
+    "id": "2",
+    "meta": {
+        "instanceId": "your-instance-id"
+    },
+    "tags": [
+        {
+            "name": "SST"
+        },
+        {
+            "name": "Riesgos"
+        }
+    ]
+}

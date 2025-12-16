@@ -1,0 +1,311 @@
+{
+    "name": "SST - Incidente Registrado (Telegram + Gmail)",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "incidente-registrado",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "webhook-incidente",
+            "name": "Webhook Incidente",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ],
+            "webhookId": "incidente-sst"
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{$json[\"body\"][\"gravedad\"]}}",
+                            "operation": "equals",
+                            "value2": "Muy Grave"
+                        }
+                    ]
+                }
+            },
+            "id": "if-muy-grave",
+            "name": "¿Es Muy Grave?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{$json[\"body\"][\"gravedad\"]}}",
+                            "operation": "equals",
+                            "value2": "Grave"
+                        }
+                    ]
+                }
+            },
+            "id": "if-grave",
+            "name": "¿Es Grave?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                450,
+                500
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$credentials.chatId}}",
+                "text": "=🚨 *INCIDENTE MUY GRAVE - ACCIÓN INMEDIATA*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Título:* {{$json[\"body\"][\"titulo\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Tipo:* {{$json[\"body\"][\"tipo\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Fecha:* {{$json[\"body\"][\"fecha_ocurrencia\"]}}\n*Lesionados:* {{$json[\"body\"][\"lesionados\"]}}\n\n⚠️ *REQUIERE INVESTIGACIÓN INMEDIATA*\n⚠️ *NOTIFICAR A SUNAFIL SI CORRESPONDE*",
+                "additionalFields": {
+                    "parseMode": "Markdown"
+                }
+            },
+            "id": "telegram-muy-grave",
+            "name": "Telegram Muy Grave",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                650,
+                200
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "1",
+                    "name": "Telegram Bot"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "gerencia@tuempresa.com, sst@tuempresa.com, legal@tuempresa.com",
+                "subject": "=🚨 INCIDENTE MUY GRAVE - {{$json[\"body\"][\"codigo\"]}}",
+                "emailType": "text",
+                "message": "=ALERTA CRÍTICA - INCIDENTE MUY GRAVE\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nTítulo: {{$json[\"body\"][\"titulo\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nTipo: {{$json[\"body\"][\"tipo\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nFecha de Ocurrencia: {{$json[\"body\"][\"fecha_ocurrencia\"]}}\nGravedad: {{$json[\"body\"][\"gravedad\"]}}\nNúmero de Lesionados: {{$json[\"body\"][\"lesionados\"]}}\n\nACCIONES REQUERIDAS:\n1. Investigación inmediata del incidente\n2. Implementar medidas correctivas urgentes\n3. Evaluar notificación a SUNAFIL (Ley 29783)\n4. Documentar evidencias\n5. Convocar comité de SST\n\nPor favor, revisar en el sistema SST inmediatamente.",
+                "options": {}
+            },
+            "id": "gmail-muy-grave",
+            "name": "Gmail Muy Grave",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                850,
+                200
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "2",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$credentials.chatId}}",
+                "text": "=⚠️ *INCIDENTE GRAVE REGISTRADO*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Título:* {{$json[\"body\"][\"titulo\"]}}\n*Descripción:* {{$json[\"body\"][\"descripcion\"]}}\n*Tipo:* {{$json[\"body\"][\"tipo\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Fecha:* {{$json[\"body\"][\"fecha_ocurrencia\"]}}\n*Lesionados:* {{$json[\"body\"][\"lesionados\"]}}\n\n⚠️ Requiere investigación y plan de acción",
+                "additionalFields": {
+                    "parseMode": "Markdown"
+                }
+            },
+            "id": "telegram-grave",
+            "name": "Telegram Grave",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                650,
+                400
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "1",
+                    "name": "Telegram Bot"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "fromEmail": "sst@tuempresa.com",
+                "toEmail": "sst@tuempresa.com, supervisor@tuempresa.com",
+                "subject": "=⚠️ Incidente Grave - {{$json[\"body\"][\"codigo\"]}}",
+                "emailType": "text",
+                "message": "=Se ha registrado un incidente grave:\n\nCódigo: {{$json[\"body\"][\"codigo\"]}}\nTítulo: {{$json[\"body\"][\"titulo\"]}}\nDescripción: {{$json[\"body\"][\"descripcion\"]}}\nTipo: {{$json[\"body\"][\"tipo\"]}}\nÁrea: {{$json[\"body\"][\"area\"]}}\nFecha: {{$json[\"body\"][\"fecha_ocurrencia\"]}}\nGravedad: {{$json[\"body\"][\"gravedad\"]}}\nLesionados: {{$json[\"body\"][\"lesionados\"]}}\n\nSe requiere:\n- Investigación del incidente\n- Plan de acción correctiva\n- Seguimiento a lesionados\n\nRevisa el sistema SST para más detalles.",
+                "options": {}
+            },
+            "id": "gmail-grave",
+            "name": "Gmail Grave",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2,
+            "position": [
+                850,
+                400
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "2",
+                    "name": "Gmail OAuth2"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$credentials.chatId}}",
+                "text": "=ℹ️ *Nuevo Incidente Registrado*\n\n*Código:* {{$json[\"body\"][\"codigo\"]}}\n*Título:* {{$json[\"body\"][\"titulo\"]}}\n*Tipo:* {{$json[\"body\"][\"tipo\"]}}\n*Área:* {{$json[\"body\"][\"area\"]}}\n*Gravedad:* {{$json[\"body\"][\"gravedad\"]}}\n*Fecha:* {{$json[\"body\"][\"fecha_ocurrencia\"]}}",
+                "additionalFields": {
+                    "parseMode": "Markdown"
+                }
+            },
+            "id": "telegram-normal",
+            "name": "Telegram Normal",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                650,
+                600
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "1",
+                    "name": "Telegram Bot"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={\"success\": true, \"message\": \"Incidente registrado y notificaciones enviadas\", \"codigo\": \"{{$json[\"body\"][\"codigo\"]}}\", \"gravedad\": \"{{$json[\"body\"][\"gravedad\"]}}\"}",
+                "options": {}
+            },
+            "id": "response",
+            "name": "Response",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                400
+            ]
+        }
+    ],
+    "connections": {
+        "Webhook Incidente": {
+            "main": [
+                [
+                    {
+                        "node": "¿Es Muy Grave?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Es Muy Grave?": {
+            "main": [
+                [
+                    {
+                        "node": "Telegram Muy Grave",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "¿Es Grave?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "¿Es Grave?": {
+            "main": [
+                [
+                    {
+                        "node": "Telegram Grave",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Telegram Normal",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Telegram Muy Grave": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail Muy Grave",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail Muy Grave": {
+            "main": [
+                [
+                    {
+                        "node": "Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Telegram Grave": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail Grave",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail Grave": {
+            "main": [
+                [
+                    {
+                        "node": "Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Telegram Normal": {
+            "main": [
+                [
+                    {
+                        "node": "Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": true,
+    "settings": {},
+    "versionId": "1",
+    "tags": [
+        {
+            "name": "SST"
+        },
+        {
+            "name": "Incidentes"
+        }
+    ]
+}
